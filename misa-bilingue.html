@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>弥撒流程 · 中西双语</title>
+<style>
+  :root{--bg:#171310;--card:#221c16;--gold:#c9a45c;--cream:#f3ead8;--muted:#b8a888;--line:#3a3023}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--cream);
+    font-family:"Noto Serif SC","Songti SC",Georgia,serif;line-height:1.65}
+  header{padding:28px 20px 18px;text-align:center;border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:26px;letter-spacing:2px;color:var(--gold)}
+  header p{margin:6px 0 0;color:var(--muted);font-size:14px}
+  main{max-width:760px;margin:0 auto;padding:18px 16px 48px}
+  h2{color:var(--gold);font-size:20px;letter-spacing:1px;margin:30px 0 4px}
+  .note{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}
+  .step{color:var(--gold);font-size:13px;letter-spacing:2px;margin-bottom:8px}
+  .who{display:inline-block;font-size:12px;color:var(--bg);background:var(--muted);
+    border-radius:4px;padding:0 6px;margin-right:8px;vertical-align:2px}
+  .who.all{background:var(--gold);font-weight:700}
+  .es{font-size:19px;font-weight:600}
+  .zh{color:var(--muted);font-size:15.5px;margin-top:2px}
+  .row{margin:10px 0}
+  .reading h3{margin:0 0 8px;font-size:17px;color:var(--gold)}
+  .reading .body{font-size:16.5px;white-space:pre-line}
+  .reading .body.es-body{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+  .src{color:var(--muted);font-size:13px;text-align:center;margin-top:28px}
+  .src a{color:var(--gold)}
+  #litDay{text-align:center;color:var(--cream);font-size:17px;margin-top:10px}
+  .loading{color:var(--muted);text-align:center;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1>弥撒流程 · 中西双语</h1>
+  <p>La Santa Misa · chino – español</p>
+  <div id="litDay"></div>
+</header>
+<main>
+
+<h2>今日读经全文</h2>
+<p class="note">打开页面即是当天读经，中西对照。西班牙文译本与堂区现场用词略有不同，意思相同。</p>
+<div id="readings"><div class="loading">正在取今天的读经…</div></div>
+
+<h2>固定弥撒流程</h2>
+<p class="note">金色「全体」是你开口回应的部分，大字西班牙文照着念即可。将临期与四旬期不念光荣颂；信经只在主日及隆重庆节念。</p>
+<div id="ordinary"></div>
+
+<p class="src">每日读经来源：<a href="https://evangelizo.org" target="_blank" rel="noopener">Evangelizo</a>（实时显示，未转存）</p>
+</main>
+
+<script>
+// [步骤, [[角色, 西班牙文, 中文], ...]]  角色: P=神父 A=全体 L=读经员
+const ORDINARY = [
+["进堂 · 开始",[
+ ["P","En el nombre del Padre, y del Hijo, y del Espíritu Santo.","因父、及子、及圣神之名。"],
+ ["A","Amén.","阿们。"],
+ ["P","El Señor esté con vosotros.","愿主与你们同在。"],
+ ["A","Y con tu espíritu.","也与你的心灵同在。"]]],
+["忏悔礼",[
+ ["P","Yo confieso ante Dios todopoderoso y ante vosotros, hermanos, que he pecado mucho de pensamiento, palabra, obra y omisión. Por mi culpa, por mi culpa, por mi gran culpa. Por eso ruego a Santa María, siempre Virgen, a los ángeles, a los santos y a vosotros, hermanos, que intercedáis por mí ante Dios, nuestro Señor.","我向全能的天主和各位教友，承认我思、言、行为上的过失。我罪、我罪、我的重罪。为此，恳请终身童贞圣母玛利亚、天使、圣人，和你们各位教友，为我祈求上主、我们的天主。"],
+ ["P","Dios todopoderoso tenga misericordia de nosotros, perdone nuestros pecados y nos lleve a la vida eterna.","愿全能的天主垂怜我们，赦免我们的罪，使我们得到永生。"],
+ ["A","Amén.","阿们。"],
+ ["A","Señor, ten piedad. Cristo, ten piedad. Señor, ten piedad.","上主，求你垂怜。基督，求你垂怜。上主，求你垂怜。"]]],
+["光荣颂（将临期、四旬期不念）",[
+ ["A","Gloria a Dios en el cielo, y en la tierra paz a los hombres que ama el Señor. Por tu inmensa gloria te alabamos, te bendecimos, te adoramos, te glorificamos, te damos gracias, Señor Dios, Rey celestial, Dios Padre todopoderoso. Señor, Hijo único, Jesucristo. Señor Dios, Cordero de Dios, Hijo del Padre; tú que quitas el pecado del mundo, ten piedad de nosotros; tú que quitas el pecado del mundo, atiende nuestra súplica; tú que estás sentado a la derecha del Padre, ten piedad de nosotros; porque sólo tú eres Santo, sólo tú Señor, sólo tú Altísimo, Jesucristo, con el Espíritu Santo en la gloria de Dios Padre. Amén.","天主在天受光荣，主爱的人在世享平安。主、天主、天上的君王、全能的天主圣父，我们为了你的无上光荣，赞美你，称颂你，朝拜你，显扬你，感谢你。主耶稣基督、独生子；主天主、天主的羔羊、圣父之子：除免世罪者，求你垂怜我们；除免世罪者，求你俯听我们的祈祷；坐在圣父之右者，求你垂怜我们。因为只有你是圣的，只有你是主，只有你是至高无上的，耶稣基督，你和圣神同享天主圣父的光荣。阿们。"]]],
+["集祷经",[
+ ["P","Oremos. … Por nuestro Señor Jesucristo, tu Hijo, que vive y reina contigo en la unidad del Espíritu Santo y es Dios por los siglos de los siglos.","请大家祈祷。……以上所求，是靠你的子、我们的主耶稣基督，他和你及圣神，永生永王。"],
+ ["A","Amén.","阿们。"]]],
+["圣道礼仪 · 读经",[
+ ["L","Palabra de Dios.","这是天主的圣言。"],
+ ["A","Te alabamos, Señor.","感谢天主。"],
+ ["P","El Señor esté con vosotros. / Y con tu espíritu.","愿主与你们同在。／也与你的心灵同在。"],
+ ["P","Lectura del santo Evangelio según…","恭读……所载的福音。"],
+ ["A","Gloria a ti, Señor.","主，愿光荣归于你。"],
+ ["P","Palabra del Señor.","这是基督的福音。"],
+ ["A","Gloria a ti, Señor Jesús.","基督，我们赞美你。"]]],
+["信经（主日及隆重庆节）",[
+ ["A","Creo en un solo Dios, Padre todopoderoso, Creador del cielo y de la tierra, de todo lo visible y lo invisible. Creo en un solo Señor, Jesucristo, Hijo único de Dios, nacido del Padre antes de todos los siglos: Dios de Dios, Luz de Luz, Dios verdadero de Dios verdadero, engendrado, no creado, de la misma naturaleza del Padre, por quien todo fue hecho; que por nosotros, los hombres, y por nuestra salvación bajó del cielo, y por obra del Espíritu Santo se encarnó de María, la Virgen, y se hizo hombre; y por nuestra causa fue crucificado en tiempos de Poncio Pilato; padeció y fue sepultado, y resucitó al tercer día, según las Escrituras, y subió al cielo, y está sentado a la derecha del Padre; y de nuevo vendrá con gloria para juzgar a vivos y muertos, y su reino no tendrá fin. Creo en el Espíritu Santo, Señor y dador de vida, que procede del Padre y del Hijo, que con el Padre y el Hijo recibe una misma adoración y gloria, y que habló por los profetas. Creo en la Iglesia, que es una, santa, católica y apostólica. Confieso que hay un solo bautismo para el perdón de los pecados. Espero la resurrección de los muertos y la vida del mundo futuro. Amén.","我信唯一的天主，全能的圣父，天地万物、无论有形无形，都是他所创造的。我信唯一的主，耶稣基督，天主的独生子，在万世之前由圣父所生。他是出自天主的天主，出自光明的光明，出自真天主的真天主；他是圣父所生，而非圣父所造，与圣父同性同体，万物是借着他而造成的。他为了我们人类，并为了我们的得救，从天降下。他因圣神，由童贞玛利亚取得肉躯，而成为人。他在般雀比拉多执政时，为我们被钉在十字架上，受难，而被埋葬。他正如圣经所载，第三日复活了。他升了天，坐在圣父的右边。他还要光荣地降来，审判生者死者；他的神国万世无疆。我信圣神，他是主及赋予生命者，由圣父圣子所共发。他和圣父圣子同受钦崇，同享光荣。他曾借先知们发言。我信至一、至圣、至公、从宗徒传下来的教会。我承认赦罪的圣洗，只有一个。我期待死人的复活，及来世的生命。阿们。"]]],
+["信友祷词",[
+ ["A","Te rogamos, óyenos.","求主俯听我们。"]]],
+["奉献礼品",[
+ ["P","Orad, hermanos, para que este sacrificio, mío y vuestro, sea agradable a Dios, Padre todopoderoso.","各位教友，请你们祈祷，望全能的天主圣父，悦纳我和你们共同奉献的圣祭。"],
+ ["A","El Señor reciba de tus manos este sacrificio, para alabanza y gloria de su nombre, para nuestro bien y el de toda su santa Iglesia.","望上主从你的手中，收纳这个圣祭，为赞美并光荣他的圣名，也为我们和他整个圣教会的益处。"]]],
+["感恩经 · 颂谢词对话",[
+ ["P","El Señor esté con vosotros.","愿主与你们同在。"],
+ ["A","Y con tu espíritu.","也与你的心灵同在。"],
+ ["P","Levantemos el corazón.","请举心向上。"],
+ ["A","Lo tenemos levantado hacia el Señor.","我们全心归向上主。"],
+ ["P","Demos gracias al Señor, nuestro Dios.","请大家感谢主、我们的天主。"],
+ ["A","Es justo y necesario.","这是理所当然的。"]]],
+["圣圣圣",[
+ ["A","Santo, Santo, Santo es el Señor, Dios del Universo. Llenos están el cielo y la tierra de tu gloria. Hosanna en el cielo. Bendito el que viene en nombre del Señor. Hosanna en el cielo.","圣、圣、圣，上主，万有的天主。你的光荣充满天地。欢呼之声，响彻云霄。奉上主名而来的，当受赞颂。欢呼之声，响彻云霄。"]]],
+["成圣体后 · 信仰的奥迹",[
+ ["P","Éste es el Misterio de la fe.","信德的奥迹。"],
+ ["A","Anunciamos tu muerte, proclamamos tu resurrección. ¡Ven, Señor Jesús!","基督，我们传报你的圣死，我们歌颂你的复活，我们期待你光荣地来临。"]]],
+["圣三颂",[
+ ["P","Por Cristo, con él y en él, a ti, Dios Padre omnipotente, en la unidad del Espíritu Santo, todo honor y toda gloria por los siglos de los siglos.","全能的天主圣父，一切崇敬和荣耀，借着基督，偕同基督，在基督内，并联合圣神，都归于你，直到永远。"],
+ ["A","Amén.","阿们。"]]],
+["天主经",[
+ ["A","Padre nuestro, que estás en el cielo, santificado sea tu Nombre; venga a nosotros tu reino; hágase tu voluntad en la tierra como en el cielo. Danos hoy nuestro pan de cada día; perdona nuestras ofensas, como también nosotros perdonamos a los que nos ofenden; no nos dejes caer en la tentación, y líbranos del mal.","我们的天父，愿你的名受显扬，愿你的国来临，愿你的旨意奉行在人间，如同在天上。求你今天赏给我们日用的食粮，求你宽恕我们的罪过，如同我们宽恕别人一样。不要让我们陷于诱惑，但救我们免于凶恶。"],
+ ["P","Líbranos de todos los males, Señor, y concédenos la paz en nuestros días…","上主，求你从一切灾祸中拯救我们，恩赐我们的时代得享平安……"],
+ ["A","Tuyo es el reino, tuyo el poder y la gloria, por siempre, Señor.","因为天下万国，普世威权，一切荣耀，永归于你。"]]],
+["平安礼",[
+ ["P","La paz del Señor esté siempre con vosotros.","愿主的平安常与你们同在。"],
+ ["A","Y con tu espíritu.","也与你的心灵同在。"],
+ ["P","Daos fraternalmente la paz.","请大家互祝平安。"]]],
+["羔羊颂",[
+ ["A","Cordero de Dios, que quitas el pecado del mundo, ten piedad de nosotros. Cordero de Dios, que quitas el pecado del mundo, ten piedad de nosotros. Cordero de Dios, que quitas el pecado del mundo, danos la paz.","除免世罪的天主羔羊，求你垂怜我们。除免世罪的天主羔羊，求你垂怜我们。除免世罪的天主羔羊，求你赐给我们平安。"]]],
+["领圣体",[
+ ["P","Éste es el Cordero de Dios, que quita el pecado del mundo. Dichosos los invitados a la cena del Señor.","请看天主的羔羊，请看除免世罪者。蒙召来赴圣宴的人，是有福的。"],
+ ["A","Señor, no soy digno de que entres en mi casa, pero una palabra tuya bastará para sanarme.","主，我当不起你到我心里来，只要你说一句话，我的灵魂就会痊愈。"],
+ ["P","El Cuerpo de Cristo.","基督圣体。"],
+ ["A","Amén.","阿们。"]]],
+["礼成",[
+ ["P","El Señor esté con vosotros. / Y con tu espíritu.","愿主与你们同在。／也与你的心灵同在。"],
+ ["P","La bendición de Dios todopoderoso, Padre, Hijo y Espíritu Santo, descienda sobre vosotros.","愿全能的天主，圣父、圣子、圣神，降福你们。"],
+ ["A","Amén.","阿们。"],
+ ["P","Podéis ir en paz.","弥撒礼成，你们去吧。"],
+ ["A","Demos gracias a Dios.","感谢天主。"]]]
+];
+
+const WHO = {P:"神父", A:"全体", L:"读经员"};
+document.getElementById("ordinary").innerHTML = ORDINARY.map(([step, rows]) =>
+  `<div class="card"><div class="step">${step}</div>` +
+  rows.map(([w, es, zh]) =>
+    `<div class="row"><span class="who${w==="A"?" all":""}">${WHO[w]}</span>` +
+    `<span class="es">${es}</span><div class="zh">${zh}</div></div>`).join("") +
+  `</div>`).join("");
+
+// 每日读经：Evangelizo Reader 实时取当天中西全文（不转存）
+function todayMadrid(){
+  const p = new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Madrid",
+    year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  return p.replaceAll("-","");
+}
+function parseFeed(html){
+  const clean = html.replace(/<font[^>]*>/g,"").replace(/<\/font>/g,"");
+  const cut = clean.search(/(?:<br\s*\/?>\s*){2,}/);
+  const title = clean.slice(0, cut).replace(/<br\s*\/?>/g,"").trim();
+  const blocks = clean.slice(cut).split(/(?:<br\s*\/?>\s*){3,}/)
+    .map(s=>s.replace(/^(?:<br\s*\/?>\s*)+/,"").trim()).filter(Boolean);
+  const readings = blocks.map(b=>{
+    const lines = b.split(/<br\s*\/?>/).map(s=>s.trim()).filter(Boolean);
+    return {head: lines[0]||"", body: lines.slice(1).join("\n")};
+  });
+  return {title, readings};
+}
+async function loadReadings(){
+  const d = todayMadrid(), box = document.getElementById("readings");
+  try{
+    const [cn, sp] = await Promise.all(["CN","SP"].map(lang =>
+      fetch(`https://feed.evangelizo.org/v2/reader.php?date=${d}&type=all&lang=${lang}`)
+        .then(r=>{ if(!r.ok) throw new Error(r.status); return r.text(); })));
+    const C = parseFeed(cn), S = parseFeed(sp);
+    document.getElementById("litDay").textContent = `${C.title} · ${S.title}`;
+    const n = Math.max(C.readings.length, S.readings.length);
+    box.innerHTML = Array.from({length:n},(_,i)=>{
+      const c = C.readings[i]||{head:"",body:""}, s = S.readings[i]||{head:"",body:""};
+      return `<div class="card reading"><h3>${c.head} · ${s.head}</h3>` +
+        `<div class="body">${c.body}</div><div class="body es-body">${s.body}</div></div>`;
+    }).join("");
+  }catch(e){
+    box.innerHTML = `<div class="card">今天的读经暂时取不到，请稍后再打开，或看原站：
+      <a href="https://meirifuyin.org/CN/gospel" target="_blank" rel="noopener">中文福音</a> ·
+      <a href="https://evangeliodeldia.org/SP/gospel" target="_blank" rel="noopener">Evangelio del día</a></div>`;
+  }
+}
+loadReadings();
+</script>
+</body>
+</html>
