@@ -12,8 +12,7 @@
   header h1{margin:0;font-size:26px;letter-spacing:2px;color:var(--gold)}
   header p{margin:6px 0 0;color:var(--muted);font-size:14px}
   main{max-width:760px;margin:0 auto;padding:18px 16px 48px}
-  h2{color:var(--gold);font-size:20px;letter-spacing:1px;margin:30px 0 4px}
-  .note{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+  .note{color:var(--muted);font-size:13.5px;margin:6px 0 14px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}
   .step{color:var(--gold);font-size:13px;letter-spacing:2px;margin-bottom:8px}
   .who{display:inline-block;font-size:12px;color:var(--bg);background:var(--muted);
@@ -38,15 +37,8 @@
   <div id="litDay"></div>
 </header>
 <main>
-
-<h2>今日读经全文</h2>
-<p class="note">打开页面即是当天读经，中西对照。西班牙文译本与堂区现场用词略有不同，意思相同。</p>
-<div id="readings"><div class="loading">正在取今天的读经…</div></div>
-
-<h2>固定弥撒流程</h2>
-<p class="note">金色「全体」是你开口回应的部分，大字西班牙文照着念即可。将临期与四旬期不念光荣颂；信经只在主日及隆重庆节念。</p>
-<div id="ordinary"></div>
-
+<p class="note">按弥撒流程从上往下跟即可，今日读经全文在圣道礼仪处，中西对照。金色「全体」是你开口回应的部分，大字西班牙文照着念。将临期与四旬期不念光荣颂；信经只在主日及隆重庆节念。西班牙文读经译本与堂区现场用词略有不同，意思相同。</p>
+<div id="flow"></div>
 <p class="src">每日读经来源：<a href="https://evangelizo.org" target="_blank" rel="noopener">Evangelizo</a>（实时显示，未转存）</p>
 </main>
 
@@ -68,7 +60,7 @@ const ORDINARY = [
 ["集祷经",[
  ["P","Oremos. … Por nuestro Señor Jesucristo, tu Hijo, que vive y reina contigo en la unidad del Espíritu Santo y es Dios por los siglos de los siglos.","请大家祈祷。……以上所求，是靠你的子、我们的主耶稣基督，他和你及圣神，永生永王。"],
  ["A","Amén.","阿们。"]]],
-["圣道礼仪 · 读经",[
+["圣道礼仪 · 今日读经",[
  ["L","Palabra de Dios.","这是天主的圣言。"],
  ["A","Te alabamos, Señor.","感谢天主。"],
  ["P","El Señor esté con vosotros. / Y con tu espíritu.","愿主与你们同在。／也与你的心灵同在。"],
@@ -122,12 +114,20 @@ const ORDINARY = [
 ];
 
 const WHO = {P:"神父", A:"全体", L:"读经员"};
-document.getElementById("ordinary").innerHTML = ORDINARY.map(([step, rows]) =>
-  `<div class="card"><div class="step">${step}</div>` +
-  rows.map(([w, es, zh]) =>
+function rowsHtml(rows){
+  return rows.map(([w, es, zh]) =>
     `<div class="row"><span class="who${w==="A"?" all":""}">${WHO[w]}</span>` +
-    `<span class="es">${es}</span><div class="zh">${zh}</div></div>`).join("") +
-  `</div>`).join("");
+    `<span class="es">${es}</span><div class="zh">${zh}</div></div>`).join("");
+}
+// 按流程渲染：读经全文插入圣道礼仪处（集祷经之后、信经之前）
+document.getElementById("flow").innerHTML = ORDINARY.map(([step, rows]) => {
+  if (step.startsWith("圣道礼仪")) {
+    return `<div class="card"><div class="step">${step}</div></div>` +
+      `<div id="readings"><div class="loading">正在取今天的读经…</div></div>` +
+      `<div class="card"><div class="step">读经回应</div>${rowsHtml(rows)}</div>`;
+  }
+  return `<div class="card"><div class="step">${step}</div>${rowsHtml(rows)}</div>`;
+}).join("");
 
 // 每日读经：Evangelizo Reader 实时取当天中西全文（不转存）
 function todayMadrid(){
