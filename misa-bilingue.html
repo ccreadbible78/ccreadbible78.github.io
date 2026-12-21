@@ -74,6 +74,10 @@ const ORDINARY = [
 ["信友祷词",[
  ["A","Te rogamos, óyenos.","求主俯听我们。"]]],
 ["奉献礼品",[
+ ["P","Bendito seas, Señor, Dios del universo, por este pan, fruto de la tierra y del trabajo del hombre, que recibimos de tu generosidad y ahora te presentamos; él será para nosotros pan de vida.","上主，万有的天主，我们赞美你。你赏赐了我们食粮，这是大地和人类劳苦的成果，我们把它呈献给你，使它成为我们的生命之粮。"],
+ ["A","Bendito seas por siempre, Señor.","愿天主永受赞美。"],
+ ["P","Bendito seas, Señor, Dios del universo, por este vino, fruto de la vid y del trabajo del hombre, que recibimos de tu generosidad y ahora te presentamos; él será para nosotros bebida de salvación.","上主，万有的天主，我们赞美你。你赏赐了我们葡萄酒，这是葡萄树和人类劳苦的成果，我们把它呈献给你，使它成为我们的救恩之杯。"],
+ ["A","Bendito seas por siempre, Señor.","愿天主永受赞美。"],
  ["P","Orad, hermanos, para que este sacrificio, mío y vuestro, sea agradable a Dios, Padre todopoderoso.","各位教友，请你们祈祷，望全能的天主圣父，悦纳我和你们共同奉献的圣祭。"],
  ["A","El Señor reciba de tus manos este sacrificio, para alabanza y gloria de su nombre, para nuestro bien y el de toda su santa Iglesia.","望上主从你的手中，收纳这个圣祭，为赞美并光荣他的圣名，也为我们和他整个圣教会的益处。"]]],
 ["感恩经 · 颂谢词对话",[
@@ -98,13 +102,17 @@ const ORDINARY = [
 ["平安礼",[
  ["P","La paz del Señor esté siempre con vosotros.","愿主的平安常与你们同在。"],
  ["A","Y con tu espíritu.","也与你的心灵同在。"],
- ["P","Daos fraternalmente la paz.","请大家互祝平安。"]]],
+ ["P","Daos fraternalmente la paz.","请大家互祝平安。"],
+ ["A","La paz.","祝你平安。（与身边的人互祝时说这句）"]]],
 ["羔羊颂",[
  ["A","Cordero de Dios, que quitas el pecado del mundo, ten piedad de nosotros. Cordero de Dios, que quitas el pecado del mundo, ten piedad de nosotros. Cordero de Dios, que quitas el pecado del mundo, danos la paz.","除免世罪的天主羔羊，求你垂怜我们。除免世罪的天主羔羊，求你垂怜我们。除免世罪的天主羔羊，求你赐给我们平安。"]]],
 ["领圣体",[
  ["P","Éste es el Cordero de Dios, que quita el pecado del mundo. Dichosos los invitados a la cena del Señor.","请看天主的羔羊，请看除免世罪者。蒙召来赴圣宴的人，是有福的。"],
  ["A","Señor, no soy digno de que entres en mi casa, pero una palabra tuya bastará para sanarme.","主，我当不起你到我心里来，只要你说一句话，我的灵魂就会痊愈。"],
- ["P","El Cuerpo de Cristo.","基督圣体。"],
+ ["P","El Cuerpo de Cristo.","基督圣体。（神父把圣体给你时说这句）"],
+ ["A","Amén.","阿们。（领圣体时回答这句，再领受）"]]],
+["领圣体后经",[
+ ["P","Oremos. … Por Jesucristo, nuestro Señor.","请大家祈祷。……以上所求，是靠我们的主基督。"],
  ["A","Amén.","阿们。"]]],
 ["礼成",[
  ["P","El Señor esté con vosotros. / Y con tu espíritu.","愿主与你们同在。／也与你的心灵同在。"],
@@ -120,15 +128,32 @@ function rowsHtml(rows){
     `<div class="row"><span class="who${w==="A"?" all":""}">${WHO[w]}</span>` +
     `<span class="es">${es}</span><div class="zh">${zh}</div></div>`).join("");
 }
-// 按流程渲染：读经全文插入圣道礼仪处（集祷经之后、信经之前）
+// 按流程渲染：读经全文插入圣道礼仪处（集祷经之后、信经之前），回应穿插在读经之间
 document.getElementById("flow").innerHTML = ORDINARY.map(([step, rows]) => {
   if (step.startsWith("圣道礼仪")) {
     return `<div class="card"><div class="step">${step}</div></div>` +
-      `<div id="readings"><div class="loading">正在取今天的读经…</div></div>` +
-      `<div class="card"><div class="step">读经回应</div>${rowsHtml(rows)}</div>`;
+      `<div id="readings"><div class="loading">正在取今天的读经…</div></div>`;
   }
   return `<div class="card"><div class="step">${step}</div>${rowsHtml(rows)}</div>`;
 }).join("");
+
+// 读经回应（穿插在读经卡片之间）
+const RESP_AFTER_READING = [
+ ["L","Palabra de Dios.","这是天主的圣言。"],
+ ["A","Te alabamos, Señor.","感谢天主。"]];
+const GOSPEL_ACCLAMATION = [
+ ["A","Aleluya, aleluya, aleluya.","阿肋路亚，阿肋路亚，阿肋路亚。（福音前欢呼，中间经句每天不同，跟着唱；四旬期不唱阿肋路亚，改唱赞颂基督）"]];
+const GOSPEL_DIALOGUE = [
+ ["P","El Señor esté con vosotros.","愿主与你们同在。"],
+ ["A","Y con tu espíritu.","也与你的心灵同在。"],
+ ["P","Lectura del santo Evangelio según…","恭读……所载的福音。"],
+ ["A","Gloria a ti, Señor.","主，愿光荣归于你。"]];
+const RESP_AFTER_GOSPEL = [
+ ["P","Palabra del Señor.","这是基督的福音。"],
+ ["A","Gloria a ti, Señor Jesús.","基督，我们赞美你。"]];
+function respCard(title, rows){
+  return `<div class="card"><div class="step">${title}</div>${rowsHtml(rows)}</div>`;
+}
 
 // 每日读经：Evangelizo Reader 实时取当天中西全文（不转存）
 function todayMadrid(){
@@ -157,15 +182,32 @@ async function loadReadings(){
     const C = parseFeed(cn), S = parseFeed(sp);
     document.getElementById("litDay").textContent = `${C.title} · ${S.title}`;
     const n = Math.max(C.readings.length, S.readings.length);
-    box.innerHTML = Array.from({length:n},(_,i)=>{
+    let readingNo = 0, html = "";
+    for (let i = 0; i < n; i++) {
       const c = C.readings[i]||{head:"",body:""}, s = S.readings[i]||{head:"",body:""};
-      return `<div class="card reading"><h3>${c.head} · ${s.head}</h3>` +
+      const headAll = c.head + " " + s.head;
+      const isPsalm = /Salmo|圣咏/.test(headAll);
+      const isGospel = /Evangelio|福音/.test(headAll);
+      let role;
+      if (isPsalm) role = "答唱咏";
+      else if (isGospel) role = "福音";
+      else { readingNo++; role = readingNo === 1 ? "读经一" : "读经二"; }
+      if (isGospel) html += respCard("福音前欢呼", GOSPEL_ACCLAMATION) + respCard("福音对话", GOSPEL_DIALOGUE);
+      html += `<div class="card reading"><h3>${role} · ${c.head} · ${s.head}</h3>` +
+        (isPsalm ? `<p class="note">答唱咏的答句由领唱带唱，全体跟着重复同一句；下面是圣咏全文。</p>` : "") +
         `<div class="body">${c.body}</div><div class="body es-body">${s.body}</div></div>`;
-    }).join("");
+      if (isGospel) html += respCard("福音后回应", RESP_AFTER_GOSPEL);
+      else if (!isPsalm) html += respCard("读经后回应", RESP_AFTER_READING);
+    }
+    box.innerHTML = html;
   }catch(e){
     box.innerHTML = `<div class="card">今天的读经暂时取不到，请稍后再打开，或看原站：
       <a href="https://meirifuyin.org/CN/gospel" target="_blank" rel="noopener">中文福音</a> ·
-      <a href="https://evangeliodeldia.org/SP/gospel" target="_blank" rel="noopener">Evangelio del día</a></div>`;
+      <a href="https://evangeliodeldia.org/SP/gospel" target="_blank" rel="noopener">Evangelio del día</a></div>` +
+      respCard("读经回应", RESP_AFTER_READING) +
+      respCard("福音前欢呼", GOSPEL_ACCLAMATION) +
+      respCard("福音对话", GOSPEL_DIALOGUE) +
+      respCard("福音后回应", RESP_AFTER_GOSPEL);
   }
 }
 loadReadings();
