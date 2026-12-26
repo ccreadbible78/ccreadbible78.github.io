@@ -418,26 +418,81 @@ def build_liturgical(html, top_date, top_title, cache, entries_index):
 
 # ---------------- 主流程 ----------------
 
+BACKFILL_DAYS = 30  # 每次回扫最近多少天，补抓同日后发的 -1 专题（如子夜弥撒、圣诞九日敬礼）
+
+
+def parse_entries_array(html):
+    """读出 var ENTRIES 数组的全部条目（list[dict]）。读不出返回 None。"""
+    m = re.search(r"var ENTRIES = \[(.*?)\];", html, flags=re.S)
+    if not m:
+        return None
+    try:
+        return json.loads("[%s]" % m.group(1))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def write_entries_array(html, entries):
+    """把条目写回 var ENTRIES 数组。"""
+    body = ", ".join(json.dumps(e, ensure_ascii=False) for e in entries)
+    return re.sub(r"var ENTRIES = \[.*?\];",
+                  "var ENTRIES = [%s];" % body, html, count=1, flags=re.S)
+
+
+def sort_entries(entries):
+    """按日期从新到旧；同一天专题（extra）在正日之前，与原站顺序一致。"""
+    return sorted(entries, key=lambda e: (e["date"], 1 if e.get("extra") else 0),
+                  reverse=True)
+
+
+def update_counts(html, total, first):
+    """同步计数与日期范围文案。"""
+    d = datetime.date(int(first["date"][:4]), int(first["date"][5:7]), int(first["date"][8:10]))
+    html = re.sub(r"共 \d+ 条", "共 %d 条" % total, html, count=1)
+    html = re.sub(r"全部 \d+ 条", "全部 %d 条" % total, html, count=1)
+    html = re.sub(r"2026年1月1日 — \d+月\d+日",
+                  "2026年1月1日 — %d月%d日" % (d.month, d.day), html)
+    html = re.sub(r'max="2026-\d{2}-\d{2}"', 'max="%s"' % first["date"], html)
+    html = re.sub(r"按日期查找（2026年1月1日 — \d+月\d+日）",
+                  "按日期查找（2026年1月1日 — %d月%d日）" % (d.month, d.day), html)
+    html = re.sub(r"本页收录2026年1月1日至\d+月\d+日共\d+条",
+                  "本页收录2026年1月1日至%d月%d日共%d条" % (d.month, d.day, total), html)
+    if d.month == 12 and 'data-month="12"' not in html:
+        html = html.replace(
+            '<button class="month-btn" data-month="11">11月</button>',
+            '<button class="month-btn" data-month="11">11月</button>\n      <button class="month-btn" data-month="12">12月</button>', 1)
+    return html
+
+
+def clean_missing(html, added):
+    """把已补回的日期从 MISSING 数组里拿掉（只改 MISSING 那一段）。"""
+    mm = re.search(r"var MISSING = \[[^\]]*\];", html)
+    if not mm:
+        return html
+    fixed = mm.group(0)
+    for e in added:
+        fixed = fixed.replace('"%s", ' % e["date"], "")
+        fixed = fixed.replace('"%s"' % e["date"], "")
+    fixed = fixed.replace(", ]", "]")
+    return html[:mm.start()] + fixed + html[mm.end():]
+
+
 def main():
     try:
         html = open(INDEX_HTML, encoding="utf-8").read()
     except FileNotFoundError:
         print("找不到 index.html，请在仓库根目录运行。")
         return 1
-    m = re.search(r"var ENTRIES = \[", html)
-    if not m:
-        print("index.html 里找不到 var ENTRIES = [，不敢改，已退出。")
+    entries = parse_entries_array(html)
+    if not entries:
+        print("index.html 里读不出 var ENTRIES 数组，不敢改，已退出。")
         return 1
-    top = re.search(r'"date":\s*"(\d{4})-(\d{2})-(\d{2})"', html)
-    if not top:
-        print("读不到现有置顶日期，已退出。")
-        return 1
-    top_date = "%s-%s-%s" % top.groups()
-    top_ymd = top_date.replace("-", "")
+    top_date = entries[0]["date"]
+    top_d = datetime.date(int(top_date[:4]), int(top_date[5:7]), int(top_date[8:10]))
+    known_mp3 = {e["mp3_url"] for e in entries}
 
     today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).date()
     year = today.year
-    # 先看今年的索引页，第一条就是最新讲道
     try:
         index_html = fetch("%s/homily-%d.html" % (BASE_INFO, year))
     except Exception as e:  # noqa: BLE001
@@ -448,24 +503,11 @@ def main():
         print("索引页里没找到讲道链接，已退出。")
         return 1
     latest_ymd = found[0]
-    latest_date = "%s-%s-%s" % (latest_ymd[:4], latest_ymd[4:6], latest_ymd[6:8])
-    if latest_ymd <= top_ymd:
-        print("已是最新（置顶 %s，最新 %s），不用更新。" % (top_date, latest_date))
-        # 没有新讲道时也要按当前置顶重建同一礼仪日：脚本逻辑（如标题归一化）
-        # 改了之后，旧区块可能还是按老逻辑生成的空区块，不刷新就一直是空的。
-        entries_index = parse_entries_index(html)
-        if entries_index:
-            top_title = entries_index[0][1]
-            html2, lit_count, lit_groups = build_liturgical(
-                html, top_date, top_title, {}, entries_index)
-            if html2 != html:
-                open(INDEX_HTML, "w", encoding="utf-8").write(html2)
-                print("同一礼仪日已刷新：%d 组 %d 条。" % (lit_groups, lit_count))
-            else:
-                    print("同一礼仪日无变化：%d 组 %d 条。" % (lit_groups, lit_count))
-        return 0
+    latest_d = datetime.date(int(latest_ymd[:4]), int(latest_ymd[4:6]), int(latest_ymd[6:8]))
 
-    # 把置顶之后到最新之间的每一天都补回（不只补最新一天），从新到旧收集
+    # 回扫窗口：最新日期往前 BACKFILL_DAYS 天，补抓同日后发的 -1 专题
+    #（如 12 月 24 日子夜弥撒、圣诞九日敬礼，都是正日已置顶后才上的，
+    # 只扫“置顶之后”的旧逻辑永远补不回来）。
     monthly_cache = {}
 
     def get_monthly(yy, mm):
@@ -474,30 +516,34 @@ def main():
             monthly_cache[key] = fetch(bimonthly_url(yy, mm))
         return monthly_cache[key]
 
-    top_d = datetime.date(int(top_date[:4]), int(top_date[5:7]), int(top_date[8:10]))
-    latest_d = datetime.date(int(latest_ymd[:4]), int(latest_ymd[4:6]), int(latest_ymd[6:8]))
-    entries_part = html[m.start():]
     todo = []
     cur = latest_d
-    while cur > top_d:
+    window_start = latest_d - datetime.timedelta(days=BACKFILL_DAYS)
+    while cur >= window_start:
         ymd = "%04d%02d%02d" % (cur.year, cur.month, cur.day)
         try:
             page = get_monthly(cur.year, cur.month)
         except Exception as e:  # noqa: BLE001
             print("月度页打不开：%s" % e)
             return 1
-        day_entries = parse_monthly_entries(page, ymd)
-        if not day_entries:
-            print("月度页里没找到 %s 的条目，跳过这一天（不编造）。" % ymd)
-            cur -= datetime.timedelta(days=1)
-            continue
-        for e in day_entries:
-            if e["mp3_url"] not in entries_part and e not in todo:
+        for e in parse_monthly_entries(page, ymd):
+            if e["mp3_url"] not in known_mp3 and e not in todo:
                 todo.append(e)
         cur -= datetime.timedelta(days=1)
+
     if not todo:
-        print("最新 %s 已在页面里，不用更新。" % latest_date)
+        print("已是最新（置顶 %s），回扫 %d 天无遗漏专题。" % (top_date, BACKFILL_DAYS))
+        entries_index = parse_entries_index(html)
+        if entries_index:
+            html2, lit_count, lit_groups = build_liturgical(
+                html, top_date, entries_index[0][1], {}, entries_index)
+            if html2 != html:
+                open(INDEX_HTML, "w", encoding="utf-8").write(html2)
+                print("同一礼仪日已刷新：%d 组 %d 条。" % (lit_groups, lit_count))
+            else:
+                print("同一礼仪日无变化：%d 组 %d 条。" % (lit_groups, lit_count))
         return 0
+
     for e in todo:
         try:
             ok, _size = head_mp3_info(e["mp3_url"])
@@ -508,77 +554,47 @@ def main():
             print("MP3 验不过 %s（不是音频或太小），已退出（不改文件）。" % e["mp3_url"])
             return 1
 
-    # ---- 写回 index.html：只改置顶区 + ENTRIES 数组 + 计数/日期范围 ----
-    first = todo[0]  # 最新一天的正日条目（-1 专题排在后面）
-    new_json = ", ".join(json.dumps(e, ensure_ascii=False) for e in todo)
-    html = html.replace("var ENTRIES = [", "var ENTRIES = [%s, " % new_json, 1)
+    entries = sort_entries(entries + todo)
+    first = entries[0]
+    html = write_entries_array(html, entries)
+    html = update_counts(html, len(entries), first)
+    html = clean_missing(html, todo)
 
-    d = datetime.date(int(first["date"][:4]), int(first["date"][5:7]), int(first["date"][8:10]))
-    wd = WEEKDAY[(d.weekday() + 1) % 7]
-    date_cn = "%d年%d月%d日 · %s" % (d.year, d.month, d.day, wd)
-    hero_h2 = "%d月%d日 %s" % (d.month, d.day, wd)
-    gospel_full = expand_gospel(first["gospel"])
-    # 置顶区
-    html = re.sub(r'<span class="today-date" id="todayText">[^<]*</span>',
-                  '<span class="today-date" id="todayText">%s</span>' % date_cn, html, count=1)
-    html = re.sub(r'(<section class="hero"[^>]*>.*?<h2>)[^<]*(</h2>)',
-                  r'\g<1>%s\g<2>' % hero_h2, html, count=1, flags=re.S)
-    html = re.sub(r'(<div class="feast">)[^<]*(</div>)',
-                  r'\g<1>%s\g<2>' % first["title"], html, count=1)
-    html = re.sub(r'(<div class="gospel">\s*<b>)[^<]*(</b>)',
-                  r'\g<1>福音：%s\g<2>' % gospel_full, html, count=1)
-    html = re.sub(r'(<p class="verse">).*?(</p>)',
-                  r'\g<1>今日福音：%s<small>—— 思高读经推广中心 · 每日弥撒讲道</small>\g<2>' % gospel_full,
-                  html, count=1, flags=re.S)
-    html = re.sub(r'(<strong id="nowTitle">)[^<]*(</strong>)',
-                  r'\g<1>%d月%d日 · %s讲道\g<2>' % (d.month, d.day, wd), html, count=1)
-    html = re.sub(r'(<span id="nowSub">)[^<]*(</span>)',
-                  r'\g<1>%s\g<2>' % gospel_full, html, count=1)
-    html = re.sub(r'(<audio id="audio"[^>]*src=")[^"]*(")',
-                  r'\g<1>%s\g<2>' % first["mp3_url"], html, count=1)
-    html = re.sub(r'(<a class="text-link" id="textLink" href=")[^"]*(")',
-                  r'\g<1>%s\g<2>' % first["text_url"], html, count=1)
-    # 计数与日期范围
-    total_m = re.search(r"共 (\d+) 条", html)
-    total = int(total_m.group(1)) + len(todo) if total_m else None
-    if total:
-        html = html.replace("共 %s 条" % total_m.group(1), "共 %d 条" % total, 1)
-        html = re.sub(r"全部 \d+ 条", "全部 %d 条" % total, html, count=1)
-    html = re.sub(r"2026年1月1日 — \d+月\d+日",
-                  "2026年1月1日 — %d月%d日" % (d.month, d.day), html)
-    html = re.sub(r'max="2026-\d{2}-\d{2}"', 'max="%s"' % first["date"], html)
-    html = re.sub(r"按日期查找（2026年1月1日 — \d+月\d+日）",
-                  "按日期查找（2026年1月1日 — %d月%d日）" % (d.month, d.day), html)
-# 页脚“本页收录2026年1月1日至…共…条”：之前只改了“共 N 条”和“—”版日期范围，
-# 页脚这句是“至…共…条”格式，从没被改过，每天都会落后一天，顺手一起改。
-    if total:
-        html = re.sub(r"本页收录2026年1月1日至\d+月\d+日共\d+条",
-                              "本页收录2026年1月1日至%d月%d日共%d条" % (d.month, d.day, total), html)
-    # 12 月按钮：原来只有 1–11 月，新月份是 12 月时补一个
-    if d.month == 12 and 'data-month="12"' not in html:
-        html = html.replace(
-            '<button class="month-btn" data-month="11">11月</button>',
-            '<button class="month-btn" data-month="11">11月</button>\n      <button class="month-btn" data-month="12">12月</button>', 1)
-    # 若新日期曾在缺失清单里，把它从 MISSING 数组里拿掉。
-    # 注意：只能改 MISSING 数组那一段，不能在整页替换——新条目本身就含有
-    # "2026-11-07" 这个日期，整页替换会把刚插进去的条目也删坏。
-    mm = re.search(r"var MISSING = \[[^\]]*\];", html)
-    if mm:
-        fixed = mm.group(0)
-        for e in todo:
-            fixed = fixed.replace('"%s", ' % e["date"], "")
-            fixed = fixed.replace('"%s"' % e["date"], "")
-        fixed = fixed.replace(", ]", "]")
-        html = html[:mm.start()] + fixed + html[mm.end():]
+    # 置顶区只在最新日期推进时才换；只补专题时不动置顶
+    if first["date"] > top_date:
+        d = datetime.date(int(first["date"][:4]), int(first["date"][5:7]), int(first["date"][8:10]))
+        wd = WEEKDAY[(d.weekday() + 1) % 7]
+        date_cn = "%d年%d月%d日 · %s" % (d.year, d.month, d.day, wd)
+        hero_h2 = "%d月%d日 %s" % (d.month, d.day, wd)
+        gospel_full = expand_gospel(first["gospel"])
+        html = re.sub(r'<span class="today-date" id="todayText">[^<]*</span>',
+                      '<span class="today-date" id="todayText">%s</span>' % date_cn, html, count=1)
+        html = re.sub(r'(<section class="hero"[^>]*>.*?<h2>)[^<]*(</h2>)',
+                      r'\g<1>%s\g<2>' % hero_h2, html, count=1, flags=re.S)
+        html = re.sub(r'(<div class="feast">)[^<]*(</div>)',
+                      r'\g<1>%s\g<2>' % first["title"], html, count=1)
+        html = re.sub(r'(<div class="gospel">\s*<b>)[^<]*(</b>)',
+                      r'\g<1>福音：%s\g<2>' % gospel_full, html, count=1)
+        html = re.sub(r'(<p class="verse">).*?(</p>)',
+                      r'\g<1>今日福音：%s<small>—— 思高读经推广中心 · 每日弥撒讲道</small>\g<2>' % gospel_full,
+                      html, count=1, flags=re.S)
+        html = re.sub(r'(<strong id="nowTitle">)[^<]*(</strong>)',
+                      r'\g<1>%d月%d日 · %s讲道\g<2>' % (d.month, d.day, wd), html, count=1)
+        html = re.sub(r'(<span id="nowSub">)[^<]*(</span>)',
+                      r'\g<1>%s\g<2>' % gospel_full, html, count=1)
+        html = re.sub(r'(<audio id="audio"[^>]*src=")[^"]*(")',
+                      r'\g<1>%s\g<2>' % first["mp3_url"], html, count=1)
+        html = re.sub(r'(<a class="text-link" id="textLink" href=")[^"]*(")',
+                      r'\g<1>%s\g<2>' % first["text_url"], html, count=1)
 
-    # 同一礼仪日：按新的置顶日期与标题重建（组结构＋静态行一并重写）
     entries_index = parse_entries_index(html)
     html, lit_count, lit_groups = build_liturgical(
         html, first["date"], first["title"], monthly_cache, entries_index)
 
     open(INDEX_HTML, "w", encoding="utf-8").write(html)
-    print("已更新：新增 %d 条，置顶改为 %s %s（%s），总数 %s 条；同一礼仪日 %d 组 %d 条。"
-          % (len(todo), first["date"], first["title"], gospel_full, total, lit_groups, lit_count))
+    print("已更新：新增 %d 条（%s），置顶 %s %s，总数 %d 条；同一礼仪日 %d 组 %d 条。"
+          % (len(todo), "、".join("%s %s" % (e["date"], e["title"]) for e in todo),
+             first["date"], first["title"], len(entries), lit_groups, lit_count))
     return 0
 
 
