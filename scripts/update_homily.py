@@ -450,13 +450,17 @@ def update_counts(html, total, first):
     d = datetime.date(int(first["date"][:4]), int(first["date"][5:7]), int(first["date"][8:10]))
     html = re.sub(r"共 \d+ 条", "共 %d 条" % total, html, count=1)
     html = re.sub(r"全部 \d+ 条", "全部 %d 条" % total, html, count=1)
-    html = re.sub(r"2026年1月1日 — \d+月\d+日",
-                  "2026年1月1日 — %d月%d日" % (d.month, d.day), html)
-    html = re.sub(r'max="2026-\d{2}-\d{2}"', 'max="%s"' % first["date"], html)
-    html = re.sub(r"按日期查找（2026年1月1日 — \d+月\d+日）",
-                  "按日期查找（2026年1月1日 — %d月%d日）" % (d.month, d.day), html)
-    html = re.sub(r"本页收录2026年1月1日至\d+月\d+日共\d+条",
-                  "本页收录2026年1月1日至%d月%d日共%d条" % (d.month, d.day, total), html)
+    end_label = ("%d年%d月%d日" % (d.year, d.month, d.day)) if d.year != 2026 \
+        else ("%d月%d日" % (d.month, d.day))
+    html = re.sub(r"2026年1月1日 — (?:\d{4}年)?\d+月\d+日",
+                  "2026年1月1日 — %s" % end_label, html)
+    html = re.sub(r'max="\d{4}-\d{2}-\d{2}"', 'max="%s"' % first["date"], html)
+    html = re.sub(r"按日期查找（2026年1月1日 — (?:\d{4}年)?\d+月\d+日）",
+                  "按日期查找（2026年1月1日 — %s）" % end_label, html)
+    html = re.sub(r"本页收录2026年1月1日至(?:\d{4}年)?\d+月\d+日共\d+条",
+                  "本页收录2026年1月1日至%s共%d条" % (end_label, total), html)
+    if d.year != 2026:
+        html = html.replace("2026 全年讲道", "2026–%d年讲道" % d.year)
     if d.month == 12 and 'data-month="12"' not in html:
         html = html.replace(
             '<button class="month-btn" data-month="11">11月</button>',
@@ -492,17 +496,25 @@ def main():
     known_mp3 = {e["mp3_url"] for e in entries}
 
     today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).date()
-    year = today.year
-    try:
-        index_html = fetch("%s/homily-%d.html" % (BASE_INFO, year))
-    except Exception as e:  # noqa: BLE001
-        print("原站索引页打不开：%s" % e)
+    # 最新日期从双月页找，不用年份索引页：2027 年索引页 homily-2027.html
+    # 是空分类页（原站没往里放条目），1 月 1 日讲道只在双月页
+    # homily-2027-0102.html 里，用索引页会误判没新讲道、更新失败。
+    latest_ymd = None
+    probe = today
+    for _ in range(2):
+        try:
+            page = fetch(bimonthly_url(probe.year, probe.month))
+        except Exception as e:  # noqa: BLE001
+            print("原站双月页打不开：%s" % e)
+            return 1
+        dates = re.findall(r"/bona/\d+homily/(\d{8})(?:-1)?\.mp3", page)
+        if dates:
+            latest_ymd = max(dates)
+            break
+        probe = probe.replace(day=1) - datetime.timedelta(days=1)
+    if not latest_ymd:
+        print("双月页里没找到讲道条目，已退出。")
         return 1
-    found = re.findall(r"homily-(\d{8})\.html", index_html)
-    if not found:
-        print("索引页里没找到讲道链接，已退出。")
-        return 1
-    latest_ymd = found[0]
     latest_d = datetime.date(int(latest_ymd[:4]), int(latest_ymd[4:6]), int(latest_ymd[6:8]))
 
     # 回扫窗口：最新日期往前 BACKFILL_DAYS 天，补抓同日后发的 -1 专题
