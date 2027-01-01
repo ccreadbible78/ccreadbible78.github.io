@@ -12,7 +12,8 @@
   庆节当天被取代的平日（如 11 月 9 日的常年期三十二週星期一）另成一组。
 - 往年讲道只存原站直链 MP3；文字页逐个核实，存在的才给链接，不存在的行只有音频。
 用法（在仓库根目录）：python3 scripts/update_homily.py
-无新讲道时不改文件，退出码 0；MP3 验不过或原站打不开时不改文件，退出码 1。
+无新讲道时不改文件，退出码 0；新条目 MP3 还没上传（验不过）时跳过该条、
+等下一档再补，退出码 0；原站双月页打不开时不改文件，退出码 1。
 只用 Python 标准库，不需安装任何包。
 """
 import datetime
@@ -556,15 +557,24 @@ def main():
                 print("同一礼仪日无变化：%d 组 %d 条。" % (lit_groups, lit_count))
         return 0
 
+    # 原站有时先列条目、MP3 后上传（如 2027-01-01 天主之母条目已在双月页、
+    # 音频还是 404）。这类条目先跳过、等下一档自动补，不要整轮失败，
+    # 更不要把死链写上页面；其余已就绪的条目照常更新。
+    ready = []
     for e in todo:
         try:
             ok, _size = head_mp3_info(e["mp3_url"])
         except Exception as exc:  # noqa: BLE001
-            print("MP3 验不过 %s：%s，已退出（不改文件）。" % (e["mp3_url"], exc))
-            return 1
+            print("MP3 尚未就绪 %s：%s，本轮跳过，下一档再补。" % (e["mp3_url"], exc))
+            continue
         if not ok:
-            print("MP3 验不过 %s（不是音频或太小），已退出（不改文件）。" % e["mp3_url"])
-            return 1
+            print("MP3 尚未就绪 %s（不是音频或太小），本轮跳过，下一档再补。" % e["mp3_url"])
+            continue
+        ready.append(e)
+    if not ready:
+        print("新条目音频都还没就绪，置顶仍是 %s，本轮不改文件。" % top_date)
+        return 0
+    todo = ready
 
     entries = sort_entries(entries + todo)
     first = entries[0]
