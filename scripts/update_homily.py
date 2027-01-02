@@ -486,6 +486,8 @@ def set_update_notice(html, text):
     """置顶区下方的新讲道暂未更新提示（用户 2027-01-02 定）：
     时间到了新讲道还没更新，先放以往讲道，并写明新档案暂未更新；
     更新上后提示自动撤下。text 为 None 时只撤提示。"""
+    html = re.sub(r'\s*<!-- UPDATE-NOTICE-START -->.*?<!-- UPDATE-NOTICE-END -->',
+                  "", html, count=1, flags=re.S)
     html = re.sub(r'\s*<div id="updateNotice"[^>]*>.*?</div>', "", html, count=1, flags=re.S)
     if text:
         html = html.replace("今日 · 点按即可收听", "以往讲道 · 点按即可收听")
@@ -496,15 +498,36 @@ def set_update_notice(html, text):
     if text:
         # 页面置顶区是浅米底、日期行是 flex：提示必须整行另起一行，
         # 深棕字浅黄底，不然浅字浅底看不清、还把日期挤折行（2027-01-02 实测）
-        notice = ('\n<div id="updateNotice" style="display:block;box-sizing:border-box;'
+        notice = ('\n<!-- UPDATE-NOTICE-START -->'
+                  '<div id="updateNotice" style="display:block;box-sizing:border-box;'
                   'margin:10px 0 4px;padding:12px 16px;border:2px solid #b8860b;'
                   'border-radius:10px;color:#4a2f0d;background:#fdf0cd;'
-                  'font-size:17px;font-weight:600;line-height:1.7">%s</div>' % text)
+                  'font-size:17px;font-weight:600;line-height:1.7">%s</div>'
+                  '<!-- UPDATE-NOTICE-END -->' % text)
         # 插在 hero 卡片之前、日期行之外：日期行是 nowrap flex，
         # 塞进去会把日期挤成竖列（2027-01-02 两次实测）
         html = re.sub(r'(<section class="hero")',
                       notice.replace("\\", "\\\\") + r'\n\g<1>', html, count=1)
     return html
+
+def prev_same_day_block(entries, skipped_entry):
+    """新讲道未就绪时，把往年同一礼仪日（同月日）的讲道贴到首页可听
+    （用户 2027-01-02 纠正：不是只放昨天置顶，要往年同一礼仪内容）。"""
+    md = skipped_entry["date"][5:]
+    prev = [e for e in entries
+            if e["date"][5:] == md and e["date"] < skipped_entry["date"]]
+    prev.sort(key=lambda e: e["date"], reverse=True)
+    if not prev:
+        return ""
+    rows = []
+    for e in prev[:3]:
+        rows.append(
+            '<div style="margin:8px 0">'
+            '<div style="font-size:16px">%s · %s</div>'
+            '<audio controls preload="none" src="%s" style="width:100%%;margin-top:4px"></audio>'
+            '</div>' % (e["date"], e["title"], e["mp3_url"]))
+    return ('<div style="margin-top:10px;font-size:16px">往年同一礼仪日讲道：</div>'
+            + "".join(rows))
 
 def main():
     try:
@@ -604,7 +627,8 @@ def main():
     notice_text = None
     if skipped:
         s = max(skipped, key=lambda e: e["date"])
-        notice_text = "新讲道暂未更新（%s音频未就绪），先听以往讲道。" % s["title"]
+        notice_text = ("新讲道暂未更新（%s音频未就绪），先听往年同一礼仪日讲道。"
+                       % s["title"]) + prev_same_day_block(entries, s)
     if not ready:
         html2 = set_update_notice(html, notice_text)
         if html2 != html:
