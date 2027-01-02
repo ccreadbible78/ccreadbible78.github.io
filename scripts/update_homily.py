@@ -627,6 +627,11 @@ def main():
     notice_text = None
     if skipped:
         s = max(skipped, key=lambda e: e["date"])
+        # 以今天为准（用户 2027-01-02 纠正）：今天是1月2日就放往年1月2日
+        # 同一礼仪日，不是只放原站已列出但未就绪的那条（1月1日）
+        if today.isoformat() > s["date"]:
+            s = {"date": today.isoformat(),
+                 "title": "%d月%d日" % (today.month, today.day)}
         notice_text = ("新讲道暂未更新（%s音频未就绪），先听往年同一礼仪日讲道。"
                        % s["title"]) + prev_same_day_block(entries, s)
     if not ready:
