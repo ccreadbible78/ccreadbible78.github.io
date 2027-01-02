@@ -490,7 +490,7 @@ def set_update_notice(html, text):
     if text:
         # 页面置顶区是浅米底、日期行是 flex：提示必须整行另起一行，
         # 深棕字浅黄底，不然浅字浅底看不清、还把日期挤折行（2027-01-02 实测）
-        notice = ('\n<div id="updateNotice" style="flex:0 0 100%;box-sizing:border-box;'
+        notice = ('\n<div id="updateNotice" style="flex:0 0 100%%;box-sizing:border-box;'
                   'margin:10px 0 4px;padding:12px 16px;border:2px solid #b8860b;'
                   'border-radius:10px;color:#4a2f0d;background:#fdf0cd;'
                   'font-size:17px;font-weight:600;line-height:1.7">%s</div>' % text)
