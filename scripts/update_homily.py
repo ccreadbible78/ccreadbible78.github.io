@@ -482,6 +482,19 @@ def clean_missing(html, added):
     return html[:mm.start()] + fixed + html[mm.end():]
 
 
+def set_update_notice(html, text):
+    """置顶区下方的新讲道暂未更新提示（用户 2027-01-02 定）：
+    时间到了新讲道还没更新，先放以往讲道，并写明新档案暂未更新；
+    更新上后提示自动撤下。text 为 None 时只撤提示。"""
+    html = re.sub(r'\s*<div id="updateNotice"[^>]*>.*?</div>', "", html, count=1, flags=re.S)
+    if text:
+        notice = ('\n<div id="updateNotice" style="margin:10px 0;padding:10px 14px;'
+                  'border:1px solid #c9a86a;border-radius:8px;color:#e8dcc0;'
+                  'background:rgba(201,168,106,.12);font-size:15px;line-height:1.6">%s</div>' % text)
+        html = re.sub(r'(<span class="today-date" id="todayText">[^<]*</span>)',
+                      r'\g<1>' + notice.replace("\\", "\\\\"), html, count=1)
+    return html
+
 def main():
     try:
         html = open(INDEX_HTML, encoding="utf-8").read()
@@ -545,6 +558,7 @@ def main():
         cur -= datetime.timedelta(days=1)
 
     if not todo:
+        html = set_update_notice(html, None)
         print("已是最新（置顶 %s），回扫 %d 天无遗漏专题。" % (top_date, BACKFILL_DAYS))
         entries_index = parse_entries_index(html)
         if entries_index:
@@ -555,26 +569,42 @@ def main():
                 print("同一礼仪日已刷新：%d 组 %d 条。" % (lit_groups, lit_count))
             else:
                 print("同一礼仪日无变化：%d 组 %d 条。" % (lit_groups, lit_count))
+        else:
+            open(INDEX_HTML, "w", encoding="utf-8").write(html)
         return 0
 
     # 原站有时先列条目、MP3 后上传（如 2027-01-01 天主之母条目已在双月页、
     # 音频还是 404）。这类条目先跳过、等下一档自动补，不要整轮失败，
     # 更不要把死链写上页面；其余已就绪的条目照常更新。
     ready = []
+    skipped = []
     for e in todo:
         try:
             ok, _size = head_mp3_info(e["mp3_url"])
         except Exception as exc:  # noqa: BLE001
             print("MP3 尚未就绪 %s：%s，本轮跳过，下一档再补。" % (e["mp3_url"], exc))
+            skipped.append(e)
             continue
         if not ok:
             print("MP3 尚未就绪 %s（不是音频或太小），本轮跳过，下一档再补。" % e["mp3_url"])
+            skipped.append(e)
             continue
         ready.append(e)
+    notice_text = None
+    if skipped:
+        s = max(skipped, key=lambda e: e["date"])
+        notice_text = ("新讲道暂未更新：%s 音频原站尚未就绪，先听以往讲道，"
+                       "就绪后自动补上。" % s["title"])
     if not ready:
-        print("新条目音频都还没就绪，置顶仍是 %s，本轮不改文件。" % top_date)
+        html2 = set_update_notice(html, notice_text)
+        if html2 != html:
+            open(INDEX_HTML, "w", encoding="utf-8").write(html2)
+            print("已挂暂未更新提示，置顶仍是 %s。" % top_date)
+        else:
+            print("新条目音频都还没就绪，置顶仍是 %s，提示已在页面。" % top_date)
         return 0
     todo = ready
+    html = set_update_notice(html, notice_text)
 
     entries = sort_entries(entries + todo)
     first = entries[0]
