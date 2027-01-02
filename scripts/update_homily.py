@@ -488,6 +488,10 @@ def set_update_notice(html, text):
     更新上后提示自动撤下。text 为 None 时只撤提示。"""
     html = re.sub(r'\s*<div id="updateNotice"[^>]*>.*?</div>', "", html, count=1, flags=re.S)
     if text:
+        html = html.replace("今日 · 点按即可收听", "以往讲道 · 点按即可收听")
+    else:
+        html = html.replace("以往讲道 · 点按即可收听", "今日 · 点按即可收听")
+    if text:
         # 页面置顶区是浅米底、日期行是 flex：提示必须整行另起一行，
         # 深棕字浅黄底，不然浅字浅底看不清、还把日期挤折行（2027-01-02 实测）
         notice = ('\n<div id="updateNotice" style="display:block;box-sizing:border-box;'
@@ -598,8 +602,7 @@ def main():
     notice_text = None
     if skipped:
         s = max(skipped, key=lambda e: e["date"])
-        notice_text = ("新讲道暂未更新：%s 音频原站尚未就绪，先听以往讲道，"
-                       "就绪后自动补上。下面是以往讲道，可先收听。" % s["title"])
+        notice_text = "新讲道暂未更新（%s音频未就绪），先听以往讲道。" % s["title"]
     if not ready:
         html2 = set_update_notice(html, notice_text)
         if html2 != html:
