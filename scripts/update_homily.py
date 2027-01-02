@@ -492,9 +492,12 @@ def set_update_notice(html, text):
     if text:
         html = html.replace("今日 · 点按即可收听", "以往讲道 · 点按即可收听")
         html = html.replace("✦ 今日讲道", "✦ 以往讲道")
+        html = html.replace("今日讲道、同一礼仪日", "以往讲道、同一礼仪日")
+        html = html.replace("今日福音：", "福音：")
     else:
         html = html.replace("以往讲道 · 点按即可收听", "今日 · 点按即可收听")
         html = html.replace("✦ 以往讲道", "✦ 今日讲道")
+        html = html.replace("以往讲道、同一礼仪日", "今日讲道、同一礼仪日")
     if text:
         # 页面置顶区是浅米底、日期行是 flex：提示必须整行另起一行，
         # 深棕字浅黄底，不然浅字浅底看不清、还把日期挤折行（2027-01-02 实测）
